@@ -73,12 +73,13 @@ def test_short_venue():
     assert bp.short_venue("Some Workshop") == "Some Workshop"
 
 
-def test_format_authors_bolds_me_and_elides_long_lists():
-    names = [f"A{i}" for i in range(10)]
+def test_format_authors_bolds_me_and_elides_lists_of_15_or_more():
+    names = [f"A{i}" for i in range(14)]
     names[6] = "Daniel Wurgaft"
     out = bp.format_authors(names + ["Noah D. Goodman"])
     assert out == "A0, A1, A2, …, <b>Daniel Wurgaft</b>, …, Noah D. Goodman"
-    assert bp.format_authors(["Daniel Wurgaft", "B"]) == "<b>Daniel Wurgaft</b>, B"
+    assert bp.format_authors(names) == ", ".join(
+        f"<b>{n}</b>" if n == "Daniel Wurgaft" else n for n in names)
 
 
 def test_selected_is_exactly_the_configured_list_in_configured_order():
@@ -89,6 +90,15 @@ def test_selected_is_exactly_the_configured_list_in_configured_order():
 def test_format_authors_marks_equal_contribution():
     names = ["A", "Daniel Wurgaft", "C"]
     assert bp.format_authors(names, equal=[0, 1]) == "A*, <b>Daniel Wurgaft*</b>, C"
+
+
+def test_note_is_shown_after_venue_in_both_lists():
+    p = {"title": "T", "authors": ["Daniel Wurgaft"], "venue": "COLM", "year": 2026,
+         "arxiv": None, "doi": None, "s2": "x", "note": "Spotlight, MI Workshop @ ICML 2026"}
+    assert '<span class="note">Spotlight, MI Workshop @ ICML 2026</span>' in bp.render(p, None)
+    assert "<i>COLM 2026 (Spotlight, MI Workshop @ ICML 2026)</i>" in bp.render_line(p)
+    del p["note"]
+    assert "note" not in bp.render(p, None) and "<i>COLM 2026</i>" in bp.render_line(p)
 
 
 def test_full_names_expands_only_listed_names():

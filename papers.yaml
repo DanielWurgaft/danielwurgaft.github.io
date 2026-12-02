@@ -12,6 +12,7 @@ selected:   # shown in this order
   - "2506.17859"   # In-Context Learning Strategies Emerge Rationally
   - "2511.00617"   # Belief Dynamics
   - "2605.05115"   # Manifold Steering
+  - "2606.26460"   # auto-psych
   - "2505.23931"   # Scaling up the think-aloud method
 
 exclude:
@@ -23,6 +24,16 @@ exclude:
 names:
   "E. Lubana": "Ekdeep Singh Lubana"
   "J. B. Tenenbaum": "Joshua B. Tenenbaum"
+  "J. Tenenbaum": "Joshua B. Tenenbaum"
+  "F. Pernice": "Francisco Pernice"
+  "D. Preece": "David A. Preece"
+  "S. Grant": "Satchel Grant"
+  "T. Ullman": "Tomer Ullman"
+  "L. Ruis": "Laura Ruis"
+  "M. Weber": "Melanie Weber"
+  "S. K. Murthy": "Sonia Krishna Murthy"
+  "Q. Teo": "Qiao Kang Teo"
+  "G. Bratman": "Gregory N. Bratman"
   "G. Reddy": "Gautam Reddy"
   "C. Park": "Core Francisco Park"
   "M. Kowal": "Matthew Kowal"
@@ -31,7 +42,8 @@ names:
 # Per-paper tweaks. Any field can be overridden: title, venue, year, url.
 #   links:  extra links shown after "pdf", e.g. {code: https://github.com/...}
 #   figure: a path to your own image (e.g. img/papers/custom.png), or "none"
-#   equal:  positions (0 = first) of co-first authors, marked with * (from Google Scholar)
+#   equal:  positions (0 = first) of equal-contribution authors, marked with *
+#   note:   a line under the venue, e.g. a workshop appearance
 overrides:
   "2506.17859":   # code is linked from the NeurIPS version, not arXiv
     equal: [0, 1]
@@ -45,9 +57,14 @@ overrides:
     venue: COLM
     year: 2026
     links: {code: "https://github.com/goodfire-ai/causalab/tree/manifold_steering"}
+    note: "Spotlight, Mechanistic Interpretability Workshop @ ICML 2026"
+  "2606.26460":   # auto-psych: co-second authors
+    equal: [1, 2]
+    note: "Outstanding Paper Award, LM4Sci Workshop @ COLM 2026"
   "2505.23931":
     equal: [0, 1]
     links: {code: "https://github.com/benpry/think-aloud-llms"}
+    note: "Oral presentation"
   "2604.28119":   # Do Sparse Autoencoders Capture Concept Manifolds?
     venue: COLM
     year: 2026

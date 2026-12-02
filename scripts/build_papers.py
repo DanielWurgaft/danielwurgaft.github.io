@@ -190,7 +190,7 @@ def arxiv_source(arxiv_id):
 def format_authors(names, equal=()):
     me = next((i for i, n in enumerate(names) if ME in n), None)
     shown = sorted({i for i in [0, 1, 2, me, len(names) - 1] if i is not None and i < len(names)})
-    if len(names) <= 6:
+    if len(names) < 15:
         shown = range(len(names))
     parts, prev = [], -1
     for i in shown:
@@ -214,12 +214,13 @@ def render(p, thumb):
     links += [f'<a href="{html.escape(u)}">{html.escape(k)}</a>' for k, u in p.get("links", {}).items()]
     img = (f'<a class="thumb" href="{url}"><img src="{thumb}" alt="" loading="lazy"></a>'
            if thumb else '<span class="thumb"></span>')
+    note = f'\n    <span class="note">{html.escape(p["note"])}</span>' if "note" in p else ""
     return f"""<li class="paper">
   {img}
   <div>
     <a class="title" href="{url}">{html.escape(p["title"])}</a>
     <span class="authors">{format_authors(p["authors"], p.get("equal", ()))}</span>
-    <span class="venue">{html.escape(p["venue"])} {p["year"] or ""}</span>
+    <span class="venue">{html.escape(p["venue"])} {p["year"] or ""}</span>{note}
     <span class="extras">{" · ".join(links)}</span>
   </div>
 </li>"""
@@ -230,8 +231,9 @@ def render_line(p, thumb=None):
     end = "" if p["title"][-1] in ".?!" else "."
     mini = (f'<a class="mini" href="{url}" tabindex="-1" aria-hidden="true"><img src="{thumb}" alt="" loading="lazy"></a>'
             if thumb else '<span class="mini"></span>')
+    venue = f'{p["venue"]} {p["year"] or ""}'.strip() + (f' ({p["note"]})' if "note" in p else "")
     return (f'<li>{mini}<span><a href="{url}">{html.escape(p["title"])}</a>{end} '
-            f'{format_authors(p["authors"], p.get("equal", ()))}. <i>{html.escape(p["venue"])} {p["year"] or ""}</i></span></li>')
+            f'{format_authors(p["authors"], p.get("equal", ()))}. <i>{html.escape(venue)}</i></span></li>')
 
 
 def splice(page, name, inner):
