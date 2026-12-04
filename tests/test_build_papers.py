@@ -66,6 +66,21 @@ def test_extract_figure1_from_tarball(tmp_path):
 
 # --- formatting ----------------------------------------------------------------
 
+def test_dedupe_keeps_the_more_specific_date_not_the_larger_string():
+    """Semantic Scholar dates conference versions by year only: "2026" must not beat "2025-11-03"."""
+    base = {"title": "Priors in time", "venue": "preprint", "year": 2025}
+    papers = [{**base, "id": "a", "arxiv": None, "date": "2026"},
+              {**base, "id": "b", "arxiv": "2511.01836", "date": "2025-11-03"}]
+    assert bp.dedupe(papers)[0]["date"] == "2025-11-03"
+
+
+def test_arxiv_month_is_the_v1_submission_month_from_the_id():
+    assert bp.arxiv_month("2511.01836") == "2025-11"
+    assert bp.arxiv_month("2306.09479") == "2023-06"
+    with pytest.raises(AssertionError):
+        bp.arxiv_month("cs/0601001")
+
+
 def test_short_venue():
     assert bp.short_venue("Neural Information Processing Systems") == "NeurIPS"
     assert bp.short_venue("arXiv.org") == "preprint"
@@ -82,23 +97,9 @@ def test_format_authors_bolds_me_and_elides_lists_of_15_or_more():
         f"<b>{n}</b>" if n == "Daniel Wurgaft" else n for n in names)
 
 
-def test_selected_is_exactly_the_configured_list_in_configured_order():
-    papers = [{"id": "1"}, {"id": "2"}, {"id": "3"}]
-    assert [p["id"] for p in bp.selected(papers, {"selected": ["3", "1"]})] == ["3", "1"]
-
-
 def test_format_authors_marks_equal_contribution():
     names = ["A", "Daniel Wurgaft", "C"]
     assert bp.format_authors(names, equal=[0, 1]) == "A*, <b>Daniel Wurgaft*</b>, C"
-
-
-def test_note_is_shown_after_venue_in_both_lists():
-    p = {"title": "T", "authors": ["Daniel Wurgaft"], "venue": "COLM", "year": 2026,
-         "arxiv": None, "doi": None, "s2": "x", "note": "Spotlight, MI Workshop @ ICML 2026"}
-    assert '<span class="note">Spotlight, MI Workshop @ ICML 2026</span>' in bp.render(p, None)
-    assert "<i>COLM 2026 (Spotlight, MI Workshop @ ICML 2026)</i>" in bp.render_line(p)
-    del p["note"]
-    assert "note" not in bp.render(p, None) and "<i>COLM 2026</i>" in bp.render_line(p)
 
 
 def test_full_names_expands_only_listed_names():
@@ -112,23 +113,62 @@ def test_full_list_is_everything_minus_exclude():
     assert [p["id"] for p in bp.full_list(papers, {"exclude": ["2"]})] == ["1", "3"]
 
 
-def test_render_line_is_compact_without_thumbnail():
-    p = {"id": "1", "arxiv": "1", "doi": None, "s2": "x", "title": "T", "venue": "NeurIPS",
-         "year": 2025, "authors": ["Daniel Wurgaft", "B"]}
-    line = bp.render_line(p)
-    assert "<img" not in line and "<b>Daniel Wurgaft</b>" in line and "NeurIPS 2025" in line
-
-
-def test_render_line_with_thumbnail():
-    p = {"id": "1", "arxiv": "1", "doi": None, "s2": "x", "title": "T", "venue": "v",
-         "year": 2025, "authors": ["A"]}
-    assert '<img src="img/papers/1.webp"' in bp.render_line(p, "img/papers/1.webp")
-
-
 def test_thumbnail_failure_is_not_fatal(tmp_path, monkeypatch):
     monkeypatch.setattr(bp, "arxiv_source", lambda _: b"not a tarball")
     p = {"id": "9", "arxiv": "9", "title": "Broken"}
     assert bp.thumbnail(p, tmp_path / "img", tmp_path / "index.html") is None
+
+
+def test_pick_is_exactly_the_given_ids_in_order():
+    papers = [{"id": "1"}, {"id": "2"}, {"id": "3"}]
+    assert [p["id"] for p in bp.pick(papers, ["3", "1"])] == ["3", "1"]
+
+
+def test_check_config_rejects_a_paper_listed_twice():
+    bp.check_config({"selected": ["1", "2"], "lists": [{"name": "A", "papers": ["1", "2"]}]})
+    with pytest.raises(AssertionError, match="A"):
+        bp.check_config({"selected": ["1"], "lists": [{"name": "A", "papers": ["2", "2"]}]})
+    with pytest.raises(AssertionError, match="selected"):
+        bp.check_config({"selected": ["1", "1"], "lists": []})
+
+
+def test_topics_collects_every_list_a_paper_is_on():
+    a, b = {"name": "A", "papers": ["1", "2"]}, {"name": "B", "papers": ["2"]}
+    assert bp.topics({"lists": [a, b]}) == {"1": [a], "2": [a, b]}
+
+
+PAPER = {"id": "1", "arxiv": None, "doi": None, "s2": "x", "title": "T", "venue": "COLM",
+         "year": 2026, "date": "2025-06-22", "authors": ["Daniel Wurgaft"]}
+LISTS = [{"name": "In-context learning"}, {"name": "Scaling & automating cognitive science"}]
+
+
+def test_selected_is_a_cover_with_a_title_tooltip():
+    card = bp.render_selected(PAPER, "img/papers/1.webp")
+    assert '<img src="img/papers/1.webp"' in card and 'aria-label="T"' in card
+    assert '<span class="tip">T <span>COLM 2026</span></span>' in card
+    assert "<img" not in bp.render_selected(PAPER, None)
+
+
+def test_list_stacks_at_most_five_covers():
+    card = bp.render_list(LISTS[0], [f"{k}.webp" for k in range(6)])
+    assert card.count("<img") == 5 and "--i: 4" in card and "--i: 5" not in card
+    assert '<span class="stack" style="--n: 5">' in card
+    assert '<span class="stack" style="--n: 2">' in bp.render_list(LISTS[0], ["0.webp", "1.webp"])
+    assert 'data-topic="in-context-learning"' in card
+
+
+def test_entry_is_dated_and_tagged_with_its_lists():
+    e = bp.render_entry(PAPER, None, LISTS)
+    assert '<span class="date">Jun</span>' in e
+    assert 'data-topics="in-context-learning scaling-automating-cognitive-science"' in e
+    assert '<span class="date"></span>' in bp.render_entry({**PAPER, "date": "2025"}, None, [])
+
+
+def test_diary_groups_entries_into_one_block_per_year_keeping_order():
+    out = bp.render_diary([("2026", "<li>a</li>"), ("2026", "<li>b</li>"), ("2025", "<li>c</li>")])
+    assert out.count('<div class="year">') == 2
+    assert out.index("<h3>2026</h3>") < out.index("<li>a</li>") < out.index("<li>b</li>") \
+        < out.index("<h3>2025</h3>") < out.index("<li>c</li>")
 
 
 def test_render_replaces_only_between_markers():
@@ -143,20 +183,18 @@ def test_render_replaces_only_between_markers():
 def test_build_end_to_end(tmp_path):
     """Real Semantic Scholar + arXiv: builds the page with the ICL paper and its figure 1."""
     page = tmp_path / "index.html"
-    page.write_text("<!-- selected:start -->\n<!-- selected:end -->\n<!-- all:start -->\n<!-- all:end -->")
-    cfg = {"author_id": "2387864918", "selected": ["2506.17859"], "exclude": [], "overrides": {}}
+    markers = ["selected", "lists", "chips", "diary"]
+    page.write_text("".join(f"<!-- {m}:start -->\n<!-- {m}:end -->\n" for m in markers))
+    cfg = {"author_id": "2387864918", "selected": ["2506.17859"],
+           "lists": [{"name": "ICL", "papers": ["2506.17859"]}],
+           "exclude": [], "overrides": {}}
     bp.build(cfg, page, tmp_path / "img")
     html = page.read_text()
     assert "In-Context Learning Strategies Emerge Rationally" in html
     assert "NeurIPS" in html
     assert (tmp_path / "img" / "2506.17859.webp").exists()
-    assert (tmp_path / "img" / "2505.23931.webp").exists()  # all-papers list gets thumbnails too
-    full = html.split("<!-- all:start -->")[1]
-    assert "Scaling up the think-aloud method" in full and 'class="mini"' in full
-
-
-def test_render_line_does_not_double_title_punctuation():
-    base = {"id": "1", "arxiv": None, "doi": None, "s2": "x", "venue": "v", "year": 1, "authors": ["A"]}
-    assert "Why?</a> A." in bp.render_line({**base, "title": "Why?"})
-    assert "Done.</a> A." in bp.render_line({**base, "title": "Done."})
-    assert "Plain</a>. A." in bp.render_line({**base, "title": "Plain"})
+    assert (tmp_path / "img" / "2505.23931.webp").exists()  # the diary gets covers too
+    diary = html.split("<!-- diary:start -->")[1]
+    assert "Scaling up the think-aloud method" in diary and 'data-topics="icl"' in diary
+    assert "<h3>2025</h3>" in diary
+    assert 'data-topic="icl"' in html.split("<!-- chips:start -->")[1]

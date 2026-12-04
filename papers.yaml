@@ -1,19 +1,41 @@
 # Papers on the site. Rebuild with:  uv run python scripts/build_papers.py
 # (also runs weekly via .github/workflows/papers.yml)
 #
-# selected: shown at the top with figure-1 thumbnails. Fixed: only what's listed here.
-# exclude:  hidden from the auto-updating "All papers" list (which is everything
-#           on the Semantic Scholar profile).
+# selected:  the four papers up top, in this order.
+# lists:     one per topic, papers in the order listed (the first five make the cover
+#            stack). A paper may be on several. List names are the diary's filters.
+# exclude:   hidden from the auto-updating diary of all papers (which is everything
+#            on the Semantic Scholar profile).
 # Papers are keyed by arXiv id (or Semantic Scholar paperId if not on arXiv).
 
 author_id: "2387864918"   # https://www.semanticscholar.org/author/2387864918
 
-selected:   # shown in this order
+selected:
   - "2506.17859"   # In-Context Learning Strategies Emerge Rationally
   - "2511.00617"   # Belief Dynamics
   - "2605.05115"   # Manifold Steering
-  - "2606.26460"   # auto-psych
   - "2505.23931"   # Scaling up the think-aloud method
+
+lists:
+  - name: Learning dynamics
+    papers:
+      - "2506.17859"   # In-Context Learning Strategies Emerge Rationally
+      - "2511.00617"   # Belief Dynamics
+      - "2605.12412"   # Stories in Space
+      - "2605.29548"   # Why Larger Models Learn More
+  - name: Representational geometry
+    papers:
+      - "2605.05115"   # Manifold Steering
+      - "2604.28119"   # Do SAEs Capture Concept Manifolds?
+      - "2606.25234"   # Block-Sparse Featurizers
+      - "2605.01148"   # Arithmetic in the Wild
+      - "2610.04183"   # Error-Correcting Basins
+      - "2611.26832"   # Neural Geometry as a Learning Signal
+      - "2602.02315"   # The Shape of Beliefs
+  - name: Scaling and automating cognitive science
+    papers:
+      - "2606.26460"   # auto-psych
+      - "2505.23931"   # Scaling up the think-aloud method
 
 exclude:
   - "c28d141699e32b99ef7bd76c221f38f9baec3081"   # Reliability Scales Inversely
@@ -40,14 +62,12 @@ names:
   "C. Rager": "Can Rager"
 
 # Per-paper tweaks. Any field can be overridden: title, venue, year, url.
-#   links:  extra links shown after "pdf", e.g. {code: https://github.com/...}
 #   figure: a path to your own image (e.g. img/papers/custom.png), or "none"
 #   equal:  positions (0 = first) of equal-contribution authors, marked with *
 #   note:   a line under the venue, e.g. a workshop appearance
 overrides:
-  "2506.17859":   # code is linked from the NeurIPS version, not arXiv
+  "2506.17859":
     equal: [0, 1]
-    links: {code: "https://github.com/DanielWurgaft/rational-icl"}
   "2511.00617":
     equal: [0, 1]
     venue: ICML
@@ -56,14 +76,12 @@ overrides:
     equal: [0, 1, 2]
     venue: COLM
     year: 2026
-    links: {code: "https://github.com/goodfire-ai/causalab/tree/manifold_steering"}
     note: "Spotlight, Mechanistic Interpretability Workshop @ ICML 2026"
   "2606.26460":   # auto-psych: co-second authors
     equal: [1, 2]
     note: "Outstanding Paper Award, LM4Sci Workshop @ COLM 2026"
   "2505.23931":
     equal: [0, 1]
-    links: {code: "https://github.com/benpry/think-aloud-llms"}
     note: "Oral presentation"
   "2604.28119":   # Do Sparse Autoencoders Capture Concept Manifolds?
     venue: COLM

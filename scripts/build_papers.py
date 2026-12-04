@@ -1,9 +1,11 @@
 """Rebuild the papers section of index.html from Semantic Scholar + arXiv.
 
-Two lists, each spliced between <!-- name:start/end --> markers:
-  selected — exactly papers.yaml `selected`, as cards with figure-1 thumbnails
-  all      — every paper on the Semantic Scholar profile, minus `exclude`,
-             one line each with a small figure-1 thumbnail
+Spliced between <!-- name:start/end --> markers:
+  selected  — papers.yaml `selected`, in order, as figure-1 covers with a title tooltip
+  lists     — one card per papers.yaml `lists` entry: a fanned stack of its covers
+  chips     — a filter button per list for the diary
+  diary     — every paper on the Semantic Scholar profile, minus `exclude`, dated
+              by publication, grouped by year and tagged with the lists it is on
 
 Figure 1 is pulled from the arXiv LaTeX source (first \\includegraphics inside a
 figure env) and cached in img/papers/<id>.webp, so each paper is fetched once.
@@ -27,6 +29,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parent.parent
 ME = "Wurgaft"
 THUMB_WIDTH = 480
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
 HEADERS = {"User-Agent": "academic-site-builder/0.1"}
 VENUES = {
     "Neural Information Processing Systems": "NeurIPS",
@@ -72,7 +75,11 @@ def fetch_papers(author_id):
         }
         for p in data
     ]
-    return sorted(dedupe(papers), key=lambda p: p["date"], reverse=True)
+    papers = dedupe(papers)
+    for p in papers:
+        if p["arxiv"]:
+            p["date"] = arxiv_month(p["arxiv"])
+    return sorted(papers, key=lambda p: p["date"], reverse=True)
 
 
 def dedupe(papers):
@@ -88,8 +95,15 @@ def dedupe(papers):
         q["id"] = q["arxiv"] or q["id"]
         if q["venue"] == "preprint":
             q["venue"], q["year"] = p["venue"], p["year"]
-        q["date"] = max(q["date"], p["date"])
+        if len(p["date"]) > len(q["date"]):  # a full date beats a bare year
+            q["date"] = p["date"]
     return list(by_title.values())
+
+
+def arxiv_month(arxiv_id):
+    """'YYYY-MM' of the v1 submission, read off a new-style arXiv id (YYMM.NNNNN)."""
+    assert re.fullmatch(r"\d{4}\.\d{4,5}", arxiv_id), f"not a new-style arXiv id: {arxiv_id}"
+    return f"20{arxiv_id[:2]}-{arxiv_id[2:4]}"
 
 
 def short_venue(venue):
@@ -103,9 +117,25 @@ def full_names(authors, names):
     return [names.get(a, a) for a in authors]
 
 
-def selected(papers, cfg):
+def pick(papers, ids):
+    """The papers with these ids, in this order."""
     by_id = {p["id"]: p for p in papers}
-    return [by_id[i] for i in cfg["selected"]]
+    return [by_id[i] for i in ids]
+
+
+def check_config(cfg):
+    """Asserts that no paper appears twice in `selected` or in any one list."""
+    for name, ids in [("selected", cfg["selected"]), *((l["name"], l["papers"]) for l in cfg["lists"])]:
+        assert len(set(ids)) == len(ids), f"{name}: a paper is listed twice"
+
+
+def topics(cfg):
+    """paper id -> every list (config dict) it is on."""
+    out = {}
+    for lst in cfg["lists"]:
+        for i in lst["papers"]:
+            out.setdefault(i, []).append(lst)
+    return out
 
 
 def full_list(papers, cfg):
@@ -208,32 +238,59 @@ def url_of(p):
                             else f"https://www.semanticscholar.org/paper/{p['s2']}")
 
 
-def render(p, thumb):
-    url = url_of(p)
-    links = [f'<a href="https://arxiv.org/pdf/{p["arxiv"]}">pdf</a>'] if p["arxiv"] else []
-    links += [f'<a href="{html.escape(u)}">{html.escape(k)}</a>' for k, u in p.get("links", {}).items()]
-    img = (f'<a class="thumb" href="{url}"><img src="{thumb}" alt="" loading="lazy"></a>'
-           if thumb else '<span class="thumb"></span>')
-    note = f'\n    <span class="note">{html.escape(p["note"])}</span>' if "note" in p else ""
-    return f"""<li class="paper">
-  {img}
-  <div>
-    <a class="title" href="{url}">{html.escape(p["title"])}</a>
-    <span class="authors">{format_authors(p["authors"], p.get("equal", ()))}</span>
-    <span class="venue">{html.escape(p["venue"])} {p["year"] or ""}</span>{note}
-    <span class="extras">{" · ".join(links)}</span>
-  </div>
+def slug(name):
+    return re.sub(r"\W+", "-", name.lower()).strip("-")
+
+
+def render_selected(p, thumb):
+    """One selected paper: its figure-1 cover, with title and venue in a hover tooltip."""
+    title = html.escape(p["title"])
+    img = f'<img src="{thumb}" alt="" loading="lazy">' if thumb else ""
+    return f"""<li class="selected">
+  <a class="cover" href="{url_of(p)}" aria-label="{title}">{img}</a>
+  <span class="tip">{title} <span>{html.escape(p["venue"])} {p["year"] or ""}</span></span>
 </li>"""
 
 
-def render_line(p, thumb=None):
+def render_list(lst, thumbs):
+    """A list card: its first five covers fanned out, then its name. Clicking filters the diary."""
+    imgs = [f'<img src="{t}" alt="" loading="lazy">' if t else "" for t in thumbs[:5]]
+    covers = "".join(f'<span style="--i: {k}">{img}</span>' for k, img in enumerate(imgs))
+    return f"""<button type="button" class="list" data-topic="{slug(lst["name"])}">
+  <span class="stack" style="--n: {len(imgs)}">{covers}</span>
+  <span class="name">{html.escape(lst["name"])}</span>
+</button>"""
+
+
+def render_entry(p, thumb, lists):
+    """One diary entry: publication month, small cover and credits, tagged with the lists it is on."""
     url = url_of(p)
-    end = "" if p["title"][-1] in ".?!" else "."
-    mini = (f'<a class="mini" href="{url}" tabindex="-1" aria-hidden="true"><img src="{thumb}" alt="" loading="lazy"></a>'
-            if thumb else '<span class="mini"></span>')
-    venue = f'{p["venue"]} {p["year"] or ""}'.strip() + (f' ({p["note"]})' if "note" in p else "")
-    return (f'<li>{mini}<span><a href="{url}">{html.escape(p["title"])}</a>{end} '
-            f'{format_authors(p["authors"], p.get("equal", ()))}. <i>{html.escape(venue)}</i></span></li>')
+    d = p["date"].split("-")
+    month = MONTHS[int(d[1]) - 1] if len(d) > 1 else ""
+    mini = f'<img src="{thumb}" alt="" loading="lazy">' if thumb else ""
+    venue = f'{p["venue"]} {p["year"] or ""}'.strip() + (f' · {p["note"]}' if "note" in p else "")
+    return f"""<li class="entry" data-topics="{" ".join(slug(s["name"]) for s in lists)}">
+  <span class="date">{month}</span>
+  <a class="mini" href="{url}" tabindex="-1" aria-hidden="true">{mini}</a>
+  <span class="credits"><a class="title" href="{url}">{html.escape(p["title"])}</a>
+  <span class="authors">{format_authors(p["authors"], p.get("equal", ()))}</span>
+  <span class="venue">{html.escape(venue)}</span></span>
+</li>"""
+
+
+def render_diary(entries):
+    """`entries` is [(year, entry html)] newest first; one block per year."""
+    years = {}
+    for year, e in entries:
+        years.setdefault(year, []).append(e)
+    return "\n".join(f'<div class="year"><h3>{y}</h3>\n<ol>\n{chr(10).join(es)}\n</ol></div>'
+                     for y, es in years.items())
+
+
+def render_chips(cfg):
+    chips = [f'<button type="button" data-topic="{slug(s["name"])}">'
+             f'{html.escape(s["name"])}</button>' for s in cfg["lists"]]
+    return "\n".join(['<button type="button" data-topic="" aria-pressed="true">All</button>', *chips])
 
 
 def splice(page, name, inner):
@@ -263,12 +320,21 @@ def build(cfg, page_path, img_dir):
     for p in papers:
         p["authors"] = full_names(p["authors"], cfg.get("names", {}))
         p.update(cfg["overrides"].get(p["id"], {}))
-    items = [render(p, thumbnail(p, img_dir, page_path)) for p in selected(papers, cfg)]
-    rest = [render_line(p, thumbnail(p, img_dir, page_path)) for p in full_list(papers, cfg)]
-    page = splice(page_path.read_text(), "selected", "\n".join(items))
-    page_path.write_text(splice(page, "all", "\n".join(rest)))
-    print(f"wrote {len(items)} selected + {len(rest)} total papers to {page_path}")
+    thumb = lambda p: thumbnail(p, img_dir, page_path)
+    selected = [render_selected(p, thumb(p)) for p in pick(papers, cfg["selected"])]
+    lists = [render_list(lst, [thumb(p) for p in pick(papers, lst["papers"])]) for lst in cfg["lists"]]
+    tags = topics(cfg)
+    everything = full_list(papers, cfg)
+    diary = [(p["date"][:4], render_entry(p, thumb(p), tags.get(p["id"], []))) for p in everything]
+    page = page_path.read_text()
+    for name, inner in [("selected", "\n".join(selected)),
+                        ("lists", "\n".join(lists)), ("chips", render_chips(cfg)), ("diary", render_diary(diary))]:
+        page = splice(page, name, inner)
+    page_path.write_text(page)
+    print(f"wrote {len(selected)} selected, {len(lists)} lists, {len(diary)} diary entries to {page_path}")
 
 
 if __name__ == "__main__":
-    build(yaml.safe_load((ROOT / "papers.yaml").read_text()), ROOT / "index.html", ROOT / "img" / "papers")
+    cfg = yaml.safe_load((ROOT / "papers.yaml").read_text())
+    check_config(cfg)
+    build(cfg, ROOT / "index.html", ROOT / "img" / "papers")
