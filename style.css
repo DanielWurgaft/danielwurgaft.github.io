@@ -126,8 +126,8 @@ h2.label span { font-weight: 400; letter-spacing: 0; text-transform: none; }
 .stack > span + span { margin-left: calc(50cqi / (var(--n) - 1) - 50cqi); }
 /* the ring sits above the covers so their shadows can't darken it */
 .stack::after { content: ""; position: absolute; inset: -3px; z-index: 6; border: 3px solid var(--ring); border-radius: 5px; opacity: 0; transition: opacity .2s; pointer-events: none; }
-.list:hover .stack::after { opacity: 1; }
-.list:hover .name { color: var(--hover); }
+.stack:hover::after { opacity: 1; }
+.list .name:hover { color: var(--hover); }
 .list .name { display: block; font-weight: 500; font-size: .9375rem; line-height: 1.35; }
 
 .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0 0 .5rem; }
@@ -149,12 +149,20 @@ h2.label span { font-weight: 400; letter-spacing: 0; text-transform: none; }
   font-size: .78rem; line-height: 1.4; transition: background .15s;
 }
 .entry:hover { background: var(--soft); }
+/* a small calendar page: two binder rings over a tab showing the month, once per month */
 .entry .date {
-  padding: .45rem 0; border-radius: 6px; background: var(--soft); text-align: center;
-  font-size: .66rem; font-weight: 500; letter-spacing: .1em; text-transform: uppercase; color: var(--muted);
+  position: relative; align-self: start; margin-top: .35rem; padding: .3rem 0 .2rem;
+  border-radius: 4px; background: #4a4a4f; text-align: center;
+  font-size: .72rem; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; color: #c4c4c0;
 }
-.entry .date:empty { background: none; }
-.entry:hover .date { background: var(--bg); }
+.entry .date::before {
+  content: ""; position: absolute; top: -3px; left: 22%; right: 22%; height: 6px;
+  background: linear-gradient(#4a4a4f, #4a4a4f) left / 2px 100% no-repeat,
+              linear-gradient(#4a4a4f, #4a4a4f) center / 2px 100% no-repeat,
+              linear-gradient(#4a4a4f, #4a4a4f) right / 2px 100% no-repeat;
+  border-bottom: 1px solid var(--bg);
+}
+.entry .date:empty, .entry.repeat .date { visibility: hidden; }
 .entry .mini { padding: 2px; }
 .entry .credits span { display: block; margin-top: .2rem; }
 .entry .title { font-size: .875rem; }
