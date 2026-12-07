@@ -35,7 +35,7 @@ main {
 .tabs a { position: relative; padding: .6rem 0; color: var(--text); text-decoration: none; }
 .tabs a:hover { color: var(--hover); }
 .tabs a[aria-current] { color: #fff; }
-.tabs a[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--ring); }
+.tabs a[aria-current]::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; margin: 0 22%; background: var(--ring); }
 .profile { display: grid; grid-template-columns: minmax(0, 1fr) 15rem; gap: 2.75rem; align-items: start; }
 .profile h2.label { margin-top: 2.2rem; }
 .primary > section + section h2.label { margin-top: 3rem; }
@@ -93,7 +93,6 @@ h2.label span { font-weight: 400; letter-spacing: 0; text-transform: none; }
 .four { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: .6rem; }
 .selected { position: relative; }
 .selected .cover { padding: 4px; transition: box-shadow .2s; }
-.selected:hover .cover { box-shadow: 0 0 0 3px var(--ring); }
 .tip {
   position: absolute; bottom: calc(100% + 8px); left: 50%; z-index: 2;
   width: max-content; max-width: 15rem; padding: .3rem .55rem; border-radius: 4px;
@@ -106,13 +105,13 @@ h2.label span { font-weight: 400; letter-spacing: 0; text-transform: none; }
 }
 .tip span { color: #c4c4c0; }
 .tip span::before { content: "("; } .tip span::after { content: ")"; }
-.selected:hover .tip { opacity: 1; transform: translate(-50%, 0); }
-@media (hover: none) {  /* touch: no hover, so show the title under the cover */
-  .tip { display: block; position: static; width: auto; max-width: none; padding: .45rem 0 0; background: none; color: var(--fg);
-         font-size: .78rem; line-height: 1.35; text-align: left; opacity: 1; transform: none; }
-  .tip::after { display: none; }
-  .tip span { display: block; color: var(--muted); }
+/* mouse: hover shows the ring and title; touch: crate.js marks the tapped cover .show */
+@media (hover: hover) {
+  .selected:hover .cover { box-shadow: 0 0 0 3px var(--ring); }
+  .selected:hover .tip { opacity: 1; transform: translate(-50%, 0); }
 }
+.selected.show .cover { box-shadow: 0 0 0 3px var(--ring); }
+.selected.show .tip { opacity: 1; transform: translate(-50%, 0); }
 
 .lists { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 1.75rem 1.25rem; }
 .list {
@@ -179,6 +178,7 @@ h2.label span { font-weight: 400; letter-spacing: 0; text-transform: none; }
 }
 @media (max-width: 520px) {
   .four { grid-template-columns: repeat(2, 1fr); gap: 1rem .6rem; }
+  .tip { max-width: 100%; }
 }
 @media (max-width: 520px) {
   .lists { grid-template-columns: 1fr; }

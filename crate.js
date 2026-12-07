@@ -24,6 +24,19 @@ document.querySelectorAll(".lists .list").forEach(card => card.addEventListener(
   document.getElementById("papers").scrollIntoView({ behavior: "smooth" });
 }));
 
+// Touch: the first tap on a selected cover shows its title, a second tap opens the paper.
+if (matchMedia("(hover: none)").matches) {
+  const picks = [...document.querySelectorAll(".selected")];
+  picks.forEach(p => p.querySelector(".cover").addEventListener("click", e => {
+    if (p.classList.contains("show")) return;
+    e.preventDefault();
+    picks.forEach(q => q.classList.toggle("show", q === p));
+  }));
+  document.addEventListener("click", e => {
+    if (!e.target.closest(".selected")) picks.forEach(q => q.classList.remove("show"));
+  });
+}
+
 // Tab bar: marks the tab of the section currently in view.
 const tabs = [...document.querySelectorAll(".tabs a")];
 function markTab() {
